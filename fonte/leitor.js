@@ -15,7 +15,7 @@
   const aviso = document.createElement('div');
   aviso.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;background:#1f3a5f;color:#fff;font:14px Segoe UI,Arial,sans-serif;padding:10px 14px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.3);border-bottom:3px solid #b8860b;max-width:320px';
   const avisar = (t) => { aviso.textContent = 'Certidões CIRI: ' + t; };
-  const fim = () => { aviso.remove(); window.__ciriLendo = false; };
+  let fim = () => { aviso.remove(); window.__ciriLendo = false; const m = document.querySelector('[data-ciri-marca]'); if (m) m.remove(); };
   document.body.appendChild(aviso);
   avisar('procurando a conversa…');
 
@@ -185,11 +185,11 @@
     : 'O telefone não aparece na tela: abra o painel de dados do contato e leia de novo, ou preencha o telefone.';
   if (ehWhats && RE_TEL.test(nome)) { telefones.unshift(nome.match(RE_TEL)[0]); nome = ''; avisoTelefone = ''; }
   const dados = {
-    tipo: 'ciri-conversa', versao: 1, botao: 7,
+    tipo: 'ciri-conversa', versao: 1, botao: 8,
     origem: location.host, titulo: document.title,
     largura: pagina ? window.innerWidth : caixa.clientWidth,
     linhas: lista, telefones, nome, avisoTelefone,
-    mensagens: ehWhats ? [...mensagensWa.values()].sort((a, b) => a.y - b.y).map(({ y, ...m }) => m) : null,
+    mensagens: null,
     textoCaixa: (caixa.innerText || '').slice(0, 200000),
     data: new Date().toISOString(),
   };
@@ -197,11 +197,26 @@
   // 4. Leitura pronta: o gerador só abre agora, num clique da pessoa (a aba do chat
   //    precisa ficar à frente durante a leitura, senão o navegador a "adormece")
   dados.id = Math.random().toString(36).slice(2);
+  // Início da conversa (opcional): o que estiver acima fica de fora da certidão e do print
+  const msgsY = ehWhats ? [...mensagensWa.values()].sort((a, b) => a.y - b.y) : null;
+  const textoTodo = dados.textoCaixa;
+  let inicioY = null;
+  const aplicarInicio = () => {
+    const y0 = inicioY == null ? -Infinity : inicioY - 2;
+    dados.linhas = lista.filter((l) => l.y1 >= y0);
+    dados.mensagens = msgsY ? msgsY.filter((m) => m.y >= y0).map(({ y, ...m }) => m) : null;
+    dados.textoCaixa = inicioY == null ? textoTodo : dados.linhas.map((l) => l.texto).join('\n');
+    dados.inicioEscolhido = inicioY != null;
+  };
+  aplicarInicio();
   const msgsParte = lista.length;
   aviso.textContent = '';
   aviso.style.cursor = 'default';
   const titulo = document.createElement('div');
   titulo.textContent = `Certidões CIRI: conversa lida (${msgsParte} trechos).`;
+  const subtitulo = document.createElement('div');
+  subtitulo.style.cssText = 'font-size:12.5px;opacity:.85;margin-top:3px;max-width:420px';
+  subtitulo.textContent = 'Toda a conversa. Se houver uma intimação/citação anterior, use "Escolher o início".';
   const estilo = 'margin:8px 8px 0 0;font:600 14px Segoe UI,Arial,sans-serif;color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer';
   const botao = document.createElement('button');
   botao.textContent = 'Abrir a certidão';
@@ -214,16 +229,104 @@
   fechar.textContent = 'Cancelar';
   fechar.style.cssText = 'margin:8px 0 0 0;font:13px Segoe UI,Arial,sans-serif;background:transparent;color:#fff;border:1px solid #fff8;border-radius:6px;padding:6px 10px;cursor:pointer';
   fechar.onclick = fim;
-  aviso.append(titulo, botao);
-  if (ehWhats) aviso.append(botaoPrint);
-  aviso.append(fechar);
+  const botaoInicio = document.createElement('button');
+  botaoInicio.textContent = 'Escolher o início';
+  botaoInicio.title = 'Clique na mensagem da abordagem atual: o que estiver antes fica de fora da certidão e do print';
+  botaoInicio.style.cssText = estilo + ';background:transparent;border:1px solid #fff9';
+  aviso.append(titulo, subtitulo, botao);
+  if (ehWhats || !pagina) aviso.append(botaoPrint);
+  aviso.append(botaoInicio, fechar);
+
+  // ---------- Escolher o início ----------
+  const marca = document.createElement('div');
+  marca.setAttribute('data-ciri-marca', '1');
+  marca.style.cssText = 'position:fixed;z-index:2147483646;height:0;border-top:3px dashed #b8860b;pointer-events:none;display:none';
+  const rotuloMarca = document.createElement('span');
+  rotuloMarca.textContent = 'Início da certidão e do print ▼';
+  rotuloMarca.style.cssText = 'position:absolute;right:6px;top:-22px;background:#b8860b;color:#fff;font:600 12px Segoe UI,Arial,sans-serif;padding:2px 8px;border-radius:4px';
+  marca.append(rotuloMarca);
+  document.body.appendChild(marca);
+  const posMarca = (yAbs) => {
+    const r = caixa.getBoundingClientRect();
+    const yv = yAbs - caixa.scrollTop + r.top;
+    marca.style.left = r.left + 'px'; marca.style.width = r.width + 'px'; marca.style.top = yv + 'px';
+    marca.style.display = yv < r.top - 2 || yv > r.bottom ? 'none' : 'block';
+  };
+  let capturando = false;
+  const aoRolar = () => { if (inicioY != null && !capturando) posMarca(inicioY); };
+  caixa.addEventListener('scroll', aoRolar, { passive: true });
+  // topo da mensagem clicada (balão inteiro)
+  const topoDaMensagem = (alvo, yClique) => {
+    const r = caixa.getBoundingClientRect();
+    let el = ehWhats ? (alvo.closest('[data-id]') || alvo.closest('.message-in, .message-out')) : null;
+    if (!el) {
+      el = alvo;
+      while (el.parentElement && el.parentElement !== caixa && el.parentElement.getBoundingClientRect().height < Math.min(600, r.height * 0.8) && el.parentElement.getBoundingClientRect().width < r.width * 0.98) el = el.parentElement;
+    }
+    const t = el && el !== caixa ? el.getBoundingClientRect().top : yClique;
+    return Math.min(t, yClique) - r.top + caixa.scrollTop - 6;
+  };
+  botaoInicio.onclick = () => {
+    aviso.style.visibility = 'hidden';
+    const dica = document.createElement('div');
+    dica.textContent = 'Clique na mensagem da abordagem atual (onde a certidão e o print devem começar). Esc cancela.';
+    dica.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:12px;transform:translateX(-50%);background:#1f3a5f;color:#fff;font:600 14px Segoe UI,Arial,sans-serif;padding:10px 16px;border-radius:8px;box-shadow:0 4px 18px #0005';
+    document.body.appendChild(dica);
+    const guia = document.createElement('div');
+    guia.style.cssText = 'position:fixed;z-index:2147483646;height:0;border-top:2px solid #b8860b;pointer-events:none';
+    document.body.appendChild(guia);
+    const r = caixa.getBoundingClientRect();
+    guia.style.left = r.left + 'px'; guia.style.width = r.width + 'px'; guia.style.display = 'none';
+    const mover = (e) => {
+      const rr = caixa.getBoundingClientRect();
+      const dentro = e.clientX >= rr.left && e.clientX <= rr.right && e.clientY >= rr.top && e.clientY <= rr.bottom;
+      guia.style.display = dentro ? 'block' : 'none';
+      guia.style.top = e.clientY + 'px';
+    };
+    const sair = () => {
+      document.removeEventListener('mousemove', mover, true);
+      document.removeEventListener('click', clicar, true);
+      document.removeEventListener('keydown', tecla, true);
+      dica.remove(); guia.remove();
+      aviso.style.visibility = '';
+    };
+    const clicar = (e) => {
+      const rr = caixa.getBoundingClientRect();
+      if (e.clientX < rr.left || e.clientX > rr.right || e.clientY < rr.top || e.clientY > rr.bottom) return;
+      e.preventDefault(); e.stopPropagation();
+      inicioY = Math.max(0, topoDaMensagem(e.target, e.clientY));
+      aplicarInicio();
+      posMarca(inicioY);
+      sair();
+      const primeira = (dados.mensagens && dados.mensagens[0]) || dados.linhas.find((l) => l.texto.length > 12) || dados.linhas[0];
+      const trecho = primeira ? primeira.texto.slice(0, 70) : '';
+      subtitulo.textContent = `Começa em: “${trecho}${trecho.length >= 70 ? '…' : ''}”. O que está acima fica de fora.`;
+      botaoInicio.textContent = 'Mudar o início';
+      titulo.textContent = `Certidões CIRI: conversa lida (${dados.linhas.length} trechos a partir do início escolhido).`;
+    };
+    const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); sair(); } };
+    document.addEventListener('mousemove', mover, true);
+    document.addEventListener('click', clicar, true);
+    document.addEventListener('keydown', tecla, true);
+  };
 
   // ---------- PDF do print (WhatsApp Web) ----------
   // Fotografa a área da conversa + painel "Dados do contato" (sem a lista de conversas, à esquerda),
   // rolando do início ao fim. Cada tela repete um trecho do fim da anterior.
   const RE_PROC = /\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b/;
   const areaDoPrint = () => {
-    const main = document.querySelector('#main') || caixa;
+    // WhatsApp: #main. Outros (ViperChat): sobe da área das mensagens até a coluna da conversa
+    // (cabeçalho + mensagens + caixa de resposta), sem pegar a lista de conversas à esquerda
+    let main = document.querySelector('#main');
+    if (!main) {
+      const rc = caixa.getBoundingClientRect();
+      main = caixa;
+      while (main.parentElement && main.parentElement !== document.body) {
+        const r = main.parentElement.getBoundingClientRect();
+        if (r.left < rc.left - 40 || r.width > innerWidth * 0.92) break;
+        main = main.parentElement;
+      }
+    }
     const rm = main.getBoundingClientRect();
     let up = main;
     while (up.parentElement && up.parentElement !== document.body && up.parentElement.getBoundingClientRect().left >= rm.left - 2) up = up.parentElement;
@@ -235,8 +338,9 @@
       while (el && el !== document.body && el.getBoundingClientRect().height < innerHeight * 0.7) el = el.parentElement;
       if (el && el !== document.body && el.getBoundingClientRect().left >= rm.right - 4) { painel = el; direita = Math.max(direita, el.getBoundingClientRect().right); }
     }
-    const x = Math.max(0, rm.left), y = Math.max(0, Math.min(rm.top, 0));
-    return { x, y, w: Math.min(innerWidth, direita) - x, h: innerHeight - y, painel };
+    const x = Math.max(0, rm.left), y = Math.max(0, rm.top);
+    const baixo = Math.min(innerHeight, Math.max(rm.bottom, painel ? painel.getBoundingClientRect().bottom : 0));
+    return { x, y, w: Math.min(innerWidth, direita) - x, h: baixo - y, painel };
   };
   const nomeNoWhats = (painel) => {
     if (!painel) return '';
@@ -245,20 +349,42 @@
     while ((n = w.nextNode())) { const t = (n.textContent || '').trim(); if (/^~\s?\S/.test(t) && t.length < 60) return t; }
     return '';
   };
-  const telaParaJpeg = (fonte, fw, area) => {
-    const s = fw / innerWidth;
+  // cor de fundo da área das mensagens (para cobrir o que fica acima do início escolhido)
+  const corDeFundo = () => {
+    for (let el = caixa; el && el !== document.documentElement; el = el.parentElement) {
+      const c = getComputedStyle(el).backgroundColor;
+      if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c;
+    }
+    return '#ffffff';
+  };
+  const telaParaJpeg = (f, area) => {
+    const s = f.escala, ox = f.dx || 0, oy = f.dy || 0;
     const c = document.createElement('canvas');
     const esc = Math.min(1, 1600 / (area.w * s));
     c.width = Math.round(area.w * s * esc); c.height = Math.round(area.h * s * esc);
-    c.getContext('2d').drawImage(fonte, area.x * s, area.y * s, area.w * s, area.h * s, 0, 0, c.width, c.height);
+    const g = c.getContext('2d');
+    g.drawImage(f.fonte, (area.x + ox) * s, (area.y + oy) * s, area.w * s, area.h * s, 0, 0, c.width, c.height);
+    // o que estiver acima do início escolhido (conversa anterior) sai em branco
+    if (inicioY != null) {
+      const rc = caixa.getBoundingClientRect();
+      const yv = Math.min(rc.bottom, inicioY - caixa.scrollTop + rc.top);
+      if (yv > rc.top + 1) {
+        const k = c.width / area.w;
+        g.fillStyle = corDeFundo();
+        g.fillRect((rc.left - area.x) * k, (rc.top - area.y) * k, rc.width * k, (yv - rc.top) * k);
+      }
+    }
     return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
   };
   const fotosVistas = new Map();
   const coletarFotos = () => {
-    for (const im of document.querySelectorAll('#main .message-in img')) {
+    const rc = caixa.getBoundingClientRect();
+    const imgs = ehWhats ? document.querySelectorAll('#main .message-in img') : [...caixa.querySelectorAll('img')].filter((im) => { const r = im.getBoundingClientRect(); return r.left + r.width / 2 < rc.left + rc.width / 2; });
+    for (const im of imgs) {
       const r = im.getBoundingClientRect();
+      if (inicioY != null && r.top - rc.top + caixa.scrollTop < inicioY) continue;
       if (r.width < 110 || r.height < 80 || !im.naturalWidth || im.naturalWidth < 160) continue;
-      if (!/^(blob:|data:image)/.test(im.src || '') || fotosVistas.has(im.src)) continue;
+      if ((ehWhats && !/^(blob:|data:image)/.test(im.src || '')) || !im.src || fotosVistas.has(im.src)) continue;
       try {
         const k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight));
         const c = document.createElement('canvas');
@@ -282,20 +408,41 @@
           const url = await EXT.runtime.sendMessage({ tipo: 'ciri-foto-tela' });
           if (!url || url.erro) throw new Error((url && url.erro) || 'sem imagem');
           const img = new Image(); img.src = url; await img.decode();
-          return { fonte: img, largura: img.naturalWidth };
+          return { fonte: img, escala: img.naturalWidth / innerWidth };
         },
         fechar: () => {},
       };
     }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('Este navegador não permite capturar a tela pelo botão. Use a extensão.');
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: 5 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('Este navegador não permite capturar a tela pelo botão.');
+    // Firefox: não compartilha só a aba; compartilha a janela e o site corta a barra de endereço e as abas
+    const firefox = typeof window.mozInnerScreenX === 'number';
+    const opcoes = firefox ? { video: { frameRate: 5 }, audio: false }
+      : { video: { displaySurface: 'browser', frameRate: 5 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' };
+    const stream = await navigator.mediaDevices.getDisplayMedia(opcoes);
     const trilha = stream.getVideoTracks()[0];
     const fechar = () => stream.getTracks().forEach((t) => t.stop());
-    if (trilha.getSettings().displaySurface && trilha.getSettings().displaySurface !== 'browser') { fechar(); throw new Error('Escolha a opção "Esta aba" (não a tela inteira nem uma janela).'); }
+    const sup = trilha.getSettings().displaySurface;
+    if (!firefox && sup && sup !== 'browser') { fechar(); throw new Error('Escolha a opção "Esta aba" (não a tela inteira nem uma janela).'); }
     const video = document.createElement('video');
     video.muted = true; video.srcObject = stream; await video.play();
-    await espera(400);
-    return { foto: async () => { await new Promise((ok) => { setTimeout(ok, 350); if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => setTimeout(ok, 30)); }); return { fonte: video, largura: video.videoWidth }; }, fechar };
+    await espera(500);
+    const medir = () => {
+      const fw = video.videoWidth;
+      if (!firefox || sup === 'browser') return { escala: fw / innerWidth, dx: 0, dy: 0 };
+      if (sup === 'monitor') { // tela inteira: posição da página na tela
+        const s = fw / screen.width;
+        return { escala: s, dx: window.mozInnerScreenX - (screen.left || 0), dy: window.mozInnerScreenY - (screen.top || 0) };
+      }
+      // janela: a imagem começa no canto da janela
+      return { escala: fw / outerWidth, dx: window.mozInnerScreenX - screenX, dy: window.mozInnerScreenY - screenY };
+    };
+    return {
+      foto: async () => {
+        await new Promise((ok) => { setTimeout(ok, 350); if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => setTimeout(ok, 30)); });
+        return { fonte: video, ...medir() };
+      },
+      fechar,
+    };
   };
   botaoPrint.onclick = async () => {
     botaoPrint.disabled = true; botao.disabled = true;
@@ -311,11 +458,12 @@
     const avisarCaptura = (t) => { document.title = 'Certidões CIRI: ' + t; };
     aviso.style.visibility = 'hidden';
     try {
-      caixa.scrollTop = 0; await espera(700);
+      capturando = true; marca.style.display = 'none';
+      caixa.scrollTop = inicioY == null ? 0 : Math.max(0, inicioY); await espera(700);
       for (let i = 0; i < 60; i++) {
         coletarFotos();
         const f = await camera.foto();
-        telas.push(await telaParaJpeg(f.fonte, f.largura, area));
+        telas.push(await telaParaJpeg(f, area));
         if (caixa.scrollTop + caixa.clientHeight >= caixa.scrollHeight - 2) break;
         caixa.scrollTop += Math.max(Math.round(caixa.clientHeight * 0.5), caixa.clientHeight - 70); // a última linha da tela anterior abre a seguinte
         await espera(300);
@@ -323,13 +471,13 @@
       }
     } catch (e) {
       titulo.textContent = 'Certidões CIRI: a captura parou (' + (e.message || e) + ').';
-    } finally { camera.fechar(); aviso.style.visibility = ''; document.title = tituloAba; }
+    } finally { camera.fechar(); aviso.style.visibility = ''; document.title = tituloAba; capturando = false; aoRolar(); }
     const servidor = (dados.mensagens || []).filter((m) => m.lado === 'servidor').map((m) => m.texto).join('\n') + '\n' + dados.textoCaixa;
     const proc = servidor.match(RE_PROC);
     dados.print = {
       telas,
       fotos: [...fotosVistas.values()].filter(Boolean),
-      cab: { telefone: telefones[0] || '', nomeWhats: nomeNoWhats(area.painel), nome, processo: proc ? proc[0] : '', quando: new Date().toISOString(), painel: !!area.painel },
+      cab: { sistema: ehWhats ? 'WhatsApp Web' : (/chatwoot|viper/i.test(location.host + ' ' + document.title) ? 'ViperChat' : location.host), telefone: telefones[0] || '', nomeWhats: nomeNoWhats(area.painel), nome, processo: proc ? proc[0] : '', quando: new Date().toISOString(), painel: !!area.painel },
     };
     titulo.textContent = `Certidões CIRI: print pronto (${telas.length} telas${dados.print.fotos.length ? ', ' + dados.print.fotos.length + ' foto(s) da parte' : ''}).` + (area.painel ? '' : ' Dica: abra os dados do contato antes, para o telefone e a foto de perfil saírem no print.');
     botao.textContent = 'Abrir a certidão e o PDF';

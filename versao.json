@@ -1,9 +1,10 @@
 {
-  "versao": "0.10.0",
-  "data": "18/11/2026",
+  "versao": "0.11.0",
+  "data": "02/12/2026",
   "novidades": [
-    "nova ferramenta: juntar ou dividir PDFs e prints (e-mail, WhatsApp, outros sistemas), com partes de até 2 MB",
-    "PDF de outro sistema entra com as páginas originais",
-    "PDF do print: sem 'nome exibido'; rodapé alinhado com os prints"
+    "PDF do print também no ViperChat",
+    "Escolher o início: a conversa anterior fica de fora da certidão e do print",
+    "captura no Firefox (escolha a janela); Chrome e Edge: Esta aba",
+    "arraste de novo o botão Ler conversa"
   ]
 }

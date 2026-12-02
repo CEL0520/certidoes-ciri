@@ -116,6 +116,13 @@ function dataHora(iso) {
 // destinatario: nome da parte (negrito, à esquerda, no alto de cada página)
 // fotos: [{ src, legenda }]  (sempre no fim)
 // anexos: [{ nome, paginas: [src], posicao: 'inicio' | 'fim' }]  (PDFs de outros sistemas)
+// "+5562900001111" → "+55 62 90000-1111" (o que já vem formatado fica como está)
+function telefoneBonito(t) {
+  const d = String(t).replace(/\D/g, '');
+  if (/[\s()-]/.test(t)) return t;
+  const m = d.match(/^(55)?(\d{2})(9?\d{4})(\d{4})$/);
+  return m ? `${m[1] ? '+55 ' : ''}${m[2]} ${m[3]}-${m[4]}` : t;
+}
 const CINZA = [0.6, 0.63, 0.67];     // moldura neutra (diferente do amarelo dos prints de outros sistemas)
 // O Projudi não aceita arquivo acima de 2 MB: se passar, monta de novo com imagens mais leves
 const PERFIS = [{ tela: 1600, foto: 1600, anexo: 1700, q: 0.88 }, { tela: 1300, foto: 1300, anexo: 1400, q: 0.72 }, { tela: 1100, foto: 1100, anexo: 1200, q: 0.6 }, { tela: 950, foto: 950, anexo: 1000, q: 0.5 }];
@@ -222,10 +229,10 @@ async function montarComPerfil(dados, perfil, aviso) {
       if (naPagina === 2) { novaPagina(); naPagina = 0; }
       if (i === 0) { // legenda: só na primeira tela de cada conversa
         let x0 = xs;
-        if (cv.cab.telefone) x0 += grifo(cv.cab.telefone, xs, y, 10) + 8;
+        if (cv.cab.telefone) x0 += grifo(telefoneBonito(cv.cab.telefone), xs, y, 10) + 8;
         const partes = [];
         if (conversas.length > 1) partes.push(`Conversa ${c + 1} de ${conversas.length}`);
-        partes.push('WhatsApp Web');
+        partes.push(cv.cab.sistema || 'WhatsApp Web');
         partes.push(`Capturado e gerado em ${dataHora(cv.cab.quando || quando)}`);
         texto(partes.join('  ·  '), x0, y + 11, 7.5, false, cinzaTexto);
         y += LEG;
