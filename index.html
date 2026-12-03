@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Certidões CIRI</title>
-<link rel="stylesheet" href="estilo.css?v=0.11.0">
+<link rel="stylesheet" href="estilo.css?v=0.11.2">
 <link rel="icon" href="icones/32.png">
 </head>
 <body>
@@ -39,7 +39,7 @@
   <section class="painel" id="secFonte">
     <h2><span class="num">1</span> Print da conversa ou do e-mail</h2>
     <label id="zona" class="zona" tabindex="0">
-      <input type="file" id="arquivos" accept=".pdf,image/*" multiple hidden>
+      <input type="file" id="arquivos" accept=".pdf,image/*,.ciri" multiple hidden>
       <strong>Arraste aqui os prints</strong> (PDF ou imagem, de qualquer sistema de chat ou e-mail) ou clique para escolher
       <small>Vários arquivos da mesma parte (outros números ou e-mail) são reunidos numa só certidão quando todos forem frustrados.</small>
     </label>
@@ -77,6 +77,7 @@
         <li>O gerador abre numa aba ao lado, já com a certidão.</li>
         <li>No WhatsApp Web e no ViperChat, o aviso também oferece <b>Gerar PDF do print</b>. Quando o navegador perguntar o que compartilhar: no <b>Chrome</b> e no <b>Edge</b>, escolha <b>Esta aba</b>; no <b>Firefox</b>, escolha <b>a janela</b> do navegador. Abra antes os <b>dados do contato</b>, para o telefone e a foto de perfil saírem no print.</li>
         <li>Já houve uma intimação/citação anterior na mesma conversa? Clique em <b>Escolher o início</b> e depois na mensagem da abordagem atual: o que estiver acima fica de fora da certidão e do print.</li>
+        <li>Se o gerador não receber a conversa (pode acontecer no Firefox), o aviso oferece <b>Salvar arquivo</b>: arraste o arquivo <b>.ciri</b> baixado na área de prints acima.</li>
       </ol>
       <small>A leitura acontece no seu navegador: a conversa passa de uma aba para a outra, sem ir para a internet.</small>
     </details>
@@ -128,7 +129,7 @@
       <label data-sit="INT_TACITA" class="largo">Ciência tácita: inclusive…<input id="tacita"></label>
 
       <label data-sit="CIT_EFETIVADA">Identificação por
-        <select id="docTipo"><option value="documento">Foto do documento</option><option value="cpf">Completou o CPF</option><option value="cpf_doc">CPF e, depois, foto do documento</option><option value="doc_cpf">Foto do documento e, depois, CPF</option></select>
+        <input type="hidden" id="falhaTipo"><select id="docTipo"><option value="documento">Foto do documento</option><option value="cpf">Completou o CPF</option><option value="cpf_doc">CPF e, depois, foto do documento</option><option value="doc_cpf">Foto do documento e, depois, CPF</option></select>
       </label>
       <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA">Data da audiência<input id="audData" placeholder="(se houver)"></label>
       <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA">Hora da audiência<input id="audHora"></label>
@@ -195,7 +196,7 @@
   </div>
 </main>
 
-<footer class="rodape">Versão <span id="versaoAtual">0.11.0</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
-<script type="module" src="js/app.js?v=0.11.0"></script>
+<footer class="rodape">Versão <span id="versaoAtual">0.11.2</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
+<script type="module" src="js/app.js?v=0.11.2"></script>
 </body>
 </html>

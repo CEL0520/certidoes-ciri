@@ -1,10 +1,7 @@
 {
-  "versao": "0.11.0",
-  "data": "02/12/2026",
+  "versao": "0.11.2",
+  "data": "03/12/2026",
   "novidades": [
-    "PDF do print também no ViperChat",
-    "Escolher o início: a conversa anterior fica de fora da certidão e do print",
-    "captura no Firefox (escolha a janela); Chrome e Edge: Esta aba",
-    "arraste de novo o botão Ler conversa"
+    "ViperChat: \"Falha ao enviar\" = frustrada, número sem WhatsApp"
   ]
 }

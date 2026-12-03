@@ -1,7 +1,7 @@
-import * as N from './nucleo.js?v=0.11.0';
-import { analisarArquivo, ocrInstalado, desenharPrint, pdfjsLib } from './leitura.js?v=0.11.0';
-import { montarPdfPrint, arquivosParaFotos, pdfParaPaginas, LIMITE_PROJUDI } from './printpdf.js?v=0.11.0';
-import * as J from './juntar.js?v=0.11.0';
+import * as N from './nucleo.js?v=0.11.2';
+import { analisarArquivo, ocrInstalado, desenharPrint, pdfjsLib } from './leitura.js?v=0.11.2';
+import { montarPdfPrint, arquivosParaFotos, pdfParaPaginas, LIMITE_PROJUDI } from './printpdf.js?v=0.11.2';
+import * as J from './juntar.js?v=0.11.2';
 
 const $ = (id) => document.getElementById(id);
 const estado = window.__ciri = {
@@ -11,7 +11,7 @@ const estado = window.__ciri = {
 
 const CAMPOS = ['situacao', 'tipo', 'qualificacao', 'pj', 'representante', 'papelRep', 'nomes', 'telefone', 'numeroComum', 'textoComum', 'email',
   'data', 'hora', 'tipoAto', 'evento', 'extras', 'identidadeData', 'identidadeHora', 'frase', 'tacita',
-  'docTipo', 'audData', 'audHora', 'audLink', 'audFrust', 'encData', 'encHora', 'emailDocs', 'confData', 'confHora', 'confEmail', 'confPor'];
+  'docTipo', 'audData', 'audHora', 'audLink', 'audFrust', 'encData', 'encHora', 'emailDocs', 'confData', 'confHora', 'confEmail', 'confPor', 'falhaTipo'];
 const ehFrustrada = N.ehFrustrada;
 const SIT_FRUST = Object.keys(N.SITUACOES).filter(ehFrustrada);
 
@@ -43,7 +43,21 @@ function progresso(msg, erro = false) {
   p.hidden = !msg; p.textContent = msg || ''; p.classList.toggle('erro', erro);
 }
 
+// Arquivo do print salvo pelo botão "Ler conversa" (.ciri), quando a entrega direta falha
+async function lerArquivoCiri(a) {
+  const d = JSON.parse(await a.text());
+  if (!d || d.tipo !== 'ciri-conversa') throw new Error('arquivo .ciri inválido');
+  const paraBlob = async (x) => (typeof x === 'string' && x.startsWith('data:') ? (await fetch(x)).blob() : x);
+  if (d.print) d.print.telas = await Promise.all((d.print.telas || []).map(paraBlob));
+  d.id = d.id || Math.random().toString(36).slice(2);
+  if (estado.recebidos.has(d.id)) return;
+  estado.recebidos.add(d.id);
+  receberConversa(d);
+}
 async function receber(arquivos) {
+  const ciri = arquivos.filter((a) => /\.ciri$/i.test(a.name));
+  for (const a of ciri) { try { await lerArquivoCiri(a); } catch (e) { alert('Não foi possível abrir ' + a.name + ': ' + (e.message || e)); } }
+  arquivos = arquivos.filter((a) => !/\.ciri$/i.test(a.name));
   for (const a of arquivos) {
     try {
       progresso(`Lendo ${a.name}…`);
@@ -138,6 +152,7 @@ function preencher(fo, usadas) {
   v.confData = c.d; v.confHora = c.h;
   v.confEmail = f.confEmail || '';
   v.confPor = f.confPor || '';
+  v.falhaTipo = f.falhaTipo || '';
   for (const k of CAMPOS) {
     const el = $(k);
     if (el.type === 'checkbox') el.checked = !!v[k];
@@ -146,7 +161,7 @@ function preencher(fo, usadas) {
   // Contatos da certidão frustrada: um por conversa (número ou e-mail)
   estado.contatos = usadas.map((u) => {
     const t = T(u.f.tempoPrincipal || (u.f.tentativas || [])[0]);
-    return { canal: u.f.canal, situacao: u.f.situacao, telefone: u.f.telefone || '', email: u.f.email || '', data: t.d, hora: t.h, papel: u.f.papelTerceiro || '' };
+    return { canal: u.f.canal, situacao: u.f.situacao, telefone: u.f.telefone || '', email: u.f.email || '', data: t.d, hora: t.h, papel: u.f.papelTerceiro || '', falhaTipo: u.f.falhaTipo || '' };
   });
   desenharContatos();
   desenharEscolha(f);
@@ -295,7 +310,7 @@ function gerar() {
     let md;
     if (frust) {
       const contatos = estado.contatos.length ? estado.contatos
-        : [{ canal: /^EMAIL/.test(c.situacao) ? 'email' : 'whatsapp', situacao: c.situacao, telefone: c.telefone, email: c.email, data: c.data, hora: c.hora }];
+        : [{ canal: /^EMAIL/.test(c.situacao) ? 'email' : 'whatsapp', situacao: c.situacao, telefone: c.telefone, email: c.email, data: c.data, hora: c.hora, falhaTipo: c.falhaTipo }];
       md = N.gerarFrustrada({ ...c, nome }, contatos);
     } else {
       md = N.gerarCertidao({ ...c, nome });
@@ -477,7 +492,7 @@ for (const k of CAMPOS) {
 $('situacao').addEventListener('change', () => {
   if (estado.contatos.length === 1 && ehFrustrada($('situacao').value)) { estado.contatos[0].situacao = $('situacao').value; desenharContatos(); }
   if (estado.contatos.length === 0 || (estado.contatos.length === 1 && !ehFrustrada($('situacao').value))) {
-    estado.contatos = ehFrustrada($('situacao').value) ? [{ canal: 'whatsapp', situacao: $('situacao').value, telefone: $('telefone').value, email: $('email').value, data: $('data').value, hora: $('hora').value }] : estado.contatos;
+    estado.contatos = ehFrustrada($('situacao').value) ? [{ canal: 'whatsapp', situacao: $('situacao').value, telefone: $('telefone').value, email: $('email').value, data: $('data').value, hora: $('hora').value, falhaTipo: $('falhaTipo').value }] : estado.contatos;
     desenharContatos();
   }
   gerar();
@@ -553,7 +568,7 @@ function receberConversa(d) {
     mostrarPrint();
     setTimeout(prepararPdf, 300);
   }
-  if (!/^(chrome|moz)-extension:/.test(location.protocol) && !(d.botao >= 8) && fonte.f && fonte.f.avisos) {
+  if (!/^(chrome|moz)-extension:/.test(location.protocol) && !(d.botao >= 9) && fonte.f && fonte.f.avisos) {
     fonte.f.avisos.unshift('O botão "Ler conversa" da sua barra de favoritos é de uma versão antiga (sem "Gerar PDF do print"). Apague-o e arraste de novo o botão dourado deste site para a barra.');
   }
   fonte.arquivo = `Conversa lida – ${d.origem}`;
@@ -577,8 +592,8 @@ window.addEventListener('message', (e) => {
   const d = e.data;
   if (d && d.tipo === 'ciri-ola' && e.source) { try { e.source.postMessage({ tipo: 'ciri-pronto' }, e.origin); } catch { /* aba fechada */ } return; }
   if (!d || d.tipo !== 'ciri-conversa' || !e.source) return;
-  // Só aceita da aba que abriu esta (a da conversa) — nunca de páginas embutidas
-  if (window.opener && e.source !== window.opener && !estado.adicionando) return;
+  // Só aceita de abas (a da conversa), nunca de páginas embutidas em outras páginas
+  try { if (e.source.top !== e.source) return; } catch { return; }
   try { e.source.postMessage({ tipo: 'ciri-recebido', id: d.id }, e.origin); } catch { /* aba fechada */ }
   if (estado.recebidos.has(d.id)) return;
   estado.recebidos.add(d.id);
@@ -590,7 +605,7 @@ window.addEventListener('message', (e) => {
   const el = $('botaoLeitor');
   if (!el || /^(chrome|moz)-extension:/.test(location.protocol)) { const s = $('secLeitor'); if (s) s.hidden = true; return; }
   try {
-    const cod = await (await fetch('leitor.min.js?v=0.11.0', { cache: 'no-store' })).text();
+    const cod = await (await fetch('leitor.min.js?v=0.11.2', { cache: 'no-store' })).text();
     const site = location.origin + location.pathname.replace(/index\.html$/, '');
     el.href = 'javascript:' + encodeURIComponent(cod.replace('__SITE__', site).trim());
   } catch { const s = $('secLeitor'); if (s) s.hidden = true; }
@@ -602,6 +617,11 @@ function el_click_guard() {
 }
 
 if (location.hash === '#leitor') progresso('Recebendo a conversa lida…');
+// Avisa a aba da conversa que o gerador está aberto (ajuda quando a aba do gerador já existia)
+if (location.hash === '#leitor' && window.opener) {
+  let n = 0;
+  const t = setInterval(() => { try { window.opener.postMessage({ tipo: 'ciri-pronto' }, '*'); } catch { /* fechada */ } if (++n > 40) clearInterval(t); }, 250);
+}
 
 // ---------- PDF do print (WhatsApp Web) ----------
 function mostrarPrint() {
@@ -890,7 +910,7 @@ if (/^(chrome|moz)-extension:/.test(location.protocol) && location.hash === '#le
 // ---------- Aviso de nova versão ----------
 // O site lê versao.json direto do GitHub (sem cache). Se houver versão mais nova que a carregada,
 // mostra uma faixa no topo; "Atualizar agora" recarrega a página com os arquivos novos.
-export const VERSAO = '0.11.0';
+export const VERSAO = '0.11.2';
 const maisNova = (a, b) => {
   const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }

@@ -185,7 +185,7 @@
     : 'O telefone não aparece na tela: abra o painel de dados do contato e leia de novo, ou preencha o telefone.';
   if (ehWhats && RE_TEL.test(nome)) { telefones.unshift(nome.match(RE_TEL)[0]); nome = ''; avisoTelefone = ''; }
   const dados = {
-    tipo: 'ciri-conversa', versao: 1, botao: 8,
+    tipo: 'ciri-conversa', versao: 1, botao: 9,
     origem: location.host, titulo: document.title,
     largura: pagina ? window.innerWidth : caixa.clientWidth,
     linhas: lista, telefones, nome, avisoTelefone,
@@ -485,6 +485,20 @@
     botaoPrint.remove();
   };
 
+  // Plano B: arquivo .ciri com a conversa lida e o print (arrastar no gerador)
+  const salvarArquivo = async () => {
+    const paraUrl = (b) => (b instanceof Blob ? new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }) : b);
+    const copia = { ...dados };
+    if (dados.print) copia.print = { ...dados.print, telas: await Promise.all(dados.print.telas.map(paraUrl)) };
+    const blob = new Blob([JSON.stringify(copia)], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const tel = ((dados.telefones && dados.telefones[0]) || '').replace(/\D/g, '').slice(-9);
+    a.download = `conversa${tel ? '-' + tel : ''}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.ciri`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+    titulo.textContent = 'Certidões CIRI: arquivo salvo em Downloads (' + a.download + '). Arraste-o na área "Arraste aqui os prints" do gerador.';
+  };
   botao.onclick = async () => {
     if (EXT) {
       botao.disabled = true; botao.textContent = 'Enviando…';
@@ -501,10 +515,10 @@
     const rotulo = botao.textContent;
     botao.disabled = true; botao.textContent = 'Enviando…';
     // 1) espera o gerador abrir (mensagem pequena); 2) envia tudo uma única vez; 3) espera a confirmação
-    let pronto = false, entregue = false;
+    let pronto = false, entregue = false, alvo = janela;
     const ouvir = (e) => {
       if (e.origin !== ORIGEM || !e.data) return;
-      if (e.data.tipo === 'ciri-pronto') pronto = true;
+      if (e.data.tipo === 'ciri-pronto') { pronto = true; if (e.source) alvo = e.source; }
       if (e.data.tipo === 'ciri-recebido' && e.data.id === dados.id) entregue = true;
     };
     window.addEventListener('message', ouvir);
@@ -513,12 +527,21 @@
       await espera(200);
     }
     if (pronto) {
-      try { janela.postMessage(dados, ORIGEM); } catch (e) { /* aba fechada */ }
+      try { alvo.postMessage(dados, ORIGEM); } catch (e) { /* aba fechada */ }
       for (let i = 0; i < 300 && !entregue; i++) await espera(200);
     }
     window.removeEventListener('message', ouvir);
     if (entregue) { fim(); return; }
-    titulo.textContent = 'Certidões CIRI: o gerador não respondeu. Veja se a aba do gerador abriu e clique de novo em ' + rotulo + '.';
+    titulo.textContent = 'Certidões CIRI: o gerador não recebeu. Clique em "Salvar arquivo" e arraste o arquivo baixado na área de prints do gerador — ou clique de novo em ' + rotulo + '.';
     botao.disabled = false; botao.textContent = rotulo;
+    if (!aviso.querySelector('[data-ciri-salvar]')) {
+      const salvar = document.createElement('button');
+      salvar.setAttribute('data-ciri-salvar', '1');
+      salvar.textContent = 'Salvar arquivo';
+      salvar.title = 'Baixa a conversa lida (e o print) num arquivo .ciri para arrastar no gerador';
+      salvar.style.cssText = estilo + ';background:#2f5d8f;border:1px solid #fff6';
+      salvar.onclick = salvarArquivo;
+      botao.after(salvar);
+    }
   };
 })();

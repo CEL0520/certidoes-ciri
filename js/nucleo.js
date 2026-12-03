@@ -106,6 +106,7 @@ const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').rep
 export function telasParaMensagens(telas, ano, opcoes = {}) {
   const vistas = new Set();
   const msgs = [];
+  let falhasEnvio = 0; // "Falha ao enviar" (ViperChat)
   let titulo = '';
   let pendentes = []; // linhas aguardando o carimbo de hora
 
@@ -196,6 +197,8 @@ export function telasParaMensagens(telas, ano, opcoes = {}) {
         continue;
       }
       if (ehCompositor(texto)) break; // fim da área de mensagens
+      // ViperChat: "Falha ao enviar" abaixo da mensagem = número sem WhatsApp
+      if (/^\W{0,3}(falha ao enviar|falha no envio|erro ao enviar|failed to send|n[aã]o (foi )?enviad[ao])\b/i.test(texto)) { falhasEnvio++; continue; }
       if (RE_SISTEMA.test(texto)) continue;
       const selo = lerSeloData(texto, hojeTela);
       if (selo) { dataAtual = selo; continue; }
@@ -243,6 +246,7 @@ export function telasParaMensagens(telas, ano, opcoes = {}) {
   const tudo = telas.map((t) => t.linhas.map((l) => l.texto).join(' ')).join(' ');
   const busca = tudo.match(/nenhum resultado[\s\S]{0,30}?para\s*["“”'‘’]?\s*([+\d()\s-]{8,24}\d)/i);
   if (busca) msgs.buscaSemResultado = formatarTelefone(busca[1]);
+  if (falhasEnvio) msgs.falhasEnvio = falhasEnvio;
   return msgs;
 }
 
@@ -394,7 +398,10 @@ export function analisarConversa(msgs, meta = {}) {
   const ev = (rotulo, m) => m && f.evidencias.push({ rotulo, texto: m.texto.slice(0, 160), tempo: m.tempo, lado: m.lado });
 
   const falha409 = (m) => /\b409\b|sess[aã]o do whatsapp/i.test(m.texto);
-  const falha404 = msgs.find((m) => /\b404\b|identificador whats\s?app|n[aã]o foi poss[ií]vel localizar o identificador/i.test(m.texto));
+  const falhaTexto404 = msgs.find((m) => /\b404\b|identificador whats\s?app|n[aã]o foi poss[ií]vel localizar o identificador/i.test(m.texto));
+  // "Falha ao enviar" (ViperChat): a mensagem do servidor não chegou
+  const falhaEnvio = !falhaTexto404 && msgs.falhasEnvio ? msgs.find((m) => m.lado === 'servidor' && m.tempo) : null;
+  const falha404 = falhaTexto404 || falhaEnvio;
   const textoServ = msgs.filter((m) => m.lado === 'servidor').map((m) => m.texto).join(' ');
 
   // Tipo do ato: escolha do rodapé / nome do arquivo; senão, pelo texto do servidor
@@ -581,7 +588,8 @@ export function analisarConversa(msgs, meta = {}) {
     f.situacao = 'FRUST_SEM_WHATSAPP';
     const anterior404 = msgs.slice(0, idx(falha404) + 1).reverse().find((m) => m.lado === 'servidor' && m.tempo);
     f.tempoPrincipal = (abordagem && abordagem.tempo) || falha404.tempo || (anterior404 && anterior404.tempo);
-    ev('Falha de envio (404)', falha404);
+    ev(falhaEnvio ? 'Falha ao enviar' : 'Falha de envio (404)', falha404);
+    if (falhaEnvio) f.falhaTipo = 'envio';
   } else if (respostas.length === 0) {
     f.situacao = 'FRUST_SEM_RESPOSTA';
     f.tempoPrincipal = tempoAbordagem;
@@ -856,7 +864,7 @@ export function gerarCertidao(c0) {
   const c = semMarcas(c0);
   if (ehFrustrada(c.situacao)) {
     const contatos = c.contatos && c.contatos.length ? c.contatos
-      : [{ canal: c.situacao === 'EMAIL_FRUSTRADA' ? 'email' : 'whatsapp', situacao: c.situacao, telefone: c.telefone, email: c.email, data: c.data, hora: c.hora }];
+      : [{ canal: c.situacao === 'EMAIL_FRUSTRADA' ? 'email' : 'whatsapp', situacao: c.situacao, telefone: c.telefone, email: c.email, data: c.data, hora: c.hora, falhaTipo: c.falhaTipo }];
     return gerarFrustrada(c, contatos);
   }
   const g = c.genero === 'f' ? 1 : 0;
@@ -931,7 +939,7 @@ export function gerarFrustrada(base, lista) {
   const grupos = [];
   for (const k of ordenados) {
     const ult = grupos[grupos.length - 1];
-    if (ult && ult.data === k.data && ult.hora === k.hora && ult.situacao === k.situacao && ult.canal === k.canal && k.data) ult.itens.push(k);
+    if (ult && ult.data === k.data && ult.hora === k.hora && ult.situacao === k.situacao && (ult.falhaTipo || '') === (k.falhaTipo || '') && ult.canal === k.canal && k.data) ult.itens.push(k);
     else grupos.push({ ...k, itens: [k] });
   }
   const alvo = `${qual} ${B(c.nome)}${clausulaRepresentante(c, B)}${c.audFrust && c.tipo === 'citacao' ? ', bem como à sua intimação para a audiência designada' : ''}`;
@@ -942,13 +950,17 @@ export function gerarFrustrada(base, lista) {
   };
   const pl = (gr, sing, plur) => (gr.itens.length > 1 ? plur : sing);
   const erro404 = (gr) => `uma vez que o sistema retornou erro informando que não foi possível localizar o identificador WhatsApp do destinatário, o que indica que ${pl(gr, 'o referido número não possui', 'os referidos números não possuem')} conta ativa no aplicativo`;
+  const erroEnvio = (gr) => `uma vez que o sistema indicou falha no envio ("Falha ao enviar"), o que indica que ${pl(gr, 'o referido número não possui', 'os referidos números não possuem')} conta ativa no aplicativo WhatsApp`;
   const busca = (gr) => `uma vez que, ao pesquisar ${pl(gr, 'o referido número', 'os referidos números')} no aplicativo, não foi localizada conta de WhatsApp vinculada a ${pl(gr, 'ele', 'eles')}`;
   const naoComprovou = 'contudo, solicitado o envio de foto do documento de identificação ou a complementação do número do CPF, não atendeu à solicitação, não sendo possível confirmar sua identidade e encaminhar os arquivos do processo';
   // [meio (na 1ª frase), resultado no gerúndio (1ª frase), resultado com verbo (frases seguintes)]
   const partes = (gr) => {
     const pelo = (gr.itens.length > 1 ? 'pelos ' : 'pelo ') + numeros(gr).replace(/^(os|o) /, '');
     switch (gr.situacao) {
-      case 'FRUST_SEM_WHATSAPP': return { pelo, r1: `não tendo sido possível o envio da mensagem, ${erro404(gr)}`, r2: `não foi possível o envio da mensagem, ${erro404(gr)}` };
+      case 'FRUST_SEM_WHATSAPP': {
+        const motivo = gr.falhaTipo === 'envio' ? erroEnvio(gr) : erro404(gr);
+        return { pelo, r1: `não tendo sido possível o envio da mensagem, ${motivo}`, r2: `não foi possível o envio da mensagem, ${motivo}` };
+      }
       case 'FRUST_BUSCA': return { pelo, r1: `não tendo sido possível o envio de mensagem, ${busca(gr)}`, r2: `não foi possível o envio de mensagem, ${busca(gr)}` };
       case 'FRUST_TERCEIRO': {
         const pap = gr.itens[0].papel;
