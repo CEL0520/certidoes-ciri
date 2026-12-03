@@ -1,8 +1,9 @@
 {
-  "versao": "0.11.3",
+  "versao": "0.11.4",
   "data": "03/12/2026",
   "novidades": [
-    "Firefox: Abrir a certidão já baixa o arquivo .ciri; o gerador pede para arrastá-lo",
-    "arraste de novo o botão Ler conversa no Firefox"
+    "PDF do print: não repete a última tela quando a conversa termina",
+    "leitura não fica presa no fim da conversa (ViperChat)",
+    "arraste de novo o botão Ler conversa"
   ]
 }

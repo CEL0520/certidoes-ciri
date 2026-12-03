@@ -143,13 +143,15 @@
   };
   avisar('lendo as mensagens…');
   const passo = Math.max(200, caixa.clientHeight * 0.7);
-  for (let y = 0, i = 0; i < 400; i++) {
+  for (let y = 0, i = 0, ultimo = -1; i < 400; i++) {
     caixa.scrollTop = y;
     await espera(120);
     coletar();
     if (ehWhats) coletarWa();
-    if (caixa.scrollTop + caixa.clientHeight >= caixa.scrollHeight - 2) break;
-    y += passo;
+    if (caixa.scrollTop + caixa.clientHeight >= caixa.scrollHeight - 8) break;
+    if (caixa.scrollTop <= ultimo + 2) break; // não anda mais: fim da conversa
+    ultimo = caixa.scrollTop;
+    y = caixa.scrollTop + passo;
   }
 
   // Arquivos citados no texto (ex.: "documento.pdf") viram marcação de arquivo
@@ -185,7 +187,7 @@
     : 'O telefone não aparece na tela: abra o painel de dados do contato e leia de novo, ou preencha o telefone.';
   if (ehWhats && RE_TEL.test(nome)) { telefones.unshift(nome.match(RE_TEL)[0]); nome = ''; avisoTelefone = ''; }
   const dados = {
-    tipo: 'ciri-conversa', versao: 1, botao: 10,
+    tipo: 'ciri-conversa', versao: 1, botao: 11,
     origem: location.host, titulo: document.title,
     largura: pagina ? window.innerWidth : caixa.clientWidth,
     linhas: lista, telefones, nome, avisoTelefone,
@@ -340,7 +342,8 @@
     }
     const x = Math.max(0, rm.left), y = Math.max(0, rm.top);
     const baixo = Math.min(innerHeight, Math.max(rm.bottom, painel ? painel.getBoundingClientRect().bottom : 0));
-    return { x, y, w: Math.min(innerWidth, direita) - x, h: baixo - y, painel };
+    const temPainel = !!painel || direita - caixa.getBoundingClientRect().right > 150; // painel do contato dentro da área
+    return { x, y, w: Math.min(innerWidth, direita) - x, h: baixo - y, painel, temPainel };
   };
   const nomeNoWhats = (painel) => {
     if (!painel) return '';
@@ -464,9 +467,12 @@
         coletarFotos();
         const f = await camera.foto();
         telas.push(await telaParaJpeg(f, area));
-        if (caixa.scrollTop + caixa.clientHeight >= caixa.scrollHeight - 2) break;
+        if (caixa.scrollTop + caixa.clientHeight >= caixa.scrollHeight - 8) break;
+        const antes = caixa.scrollTop;
         caixa.scrollTop += Math.max(Math.round(caixa.clientHeight * 0.5), caixa.clientHeight - 70); // a última linha da tela anterior abre a seguinte
         await espera(300);
+        // não andou (fim da conversa, com espaço sobrando embaixo): a próxima tela só repetiria a anterior
+        if (caixa.scrollTop - antes < 40) break;
         avisarCaptura(`fotografando a conversa (${telas.length} telas)…`);
       }
     } catch (e) {
@@ -477,9 +483,9 @@
     dados.print = {
       telas,
       fotos: [...fotosVistas.values()].filter(Boolean),
-      cab: { sistema: ehWhats ? 'WhatsApp Web' : (/chatwoot|viper/i.test(location.host + ' ' + document.title) ? 'ViperChat' : location.host), telefone: telefones[0] || '', nomeWhats: nomeNoWhats(area.painel), nome, processo: proc ? proc[0] : '', quando: new Date().toISOString(), painel: !!area.painel },
+      cab: { sistema: ehWhats ? 'WhatsApp Web' : (/chatwoot|viper/i.test(location.host + ' ' + document.title) ? 'ViperChat' : location.host), telefone: telefones[0] || '', nomeWhats: nomeNoWhats(area.painel), nome, processo: proc ? proc[0] : '', quando: new Date().toISOString(), painel: area.temPainel },
     };
-    titulo.textContent = `Certidões CIRI: print pronto (${telas.length} telas${dados.print.fotos.length ? ', ' + dados.print.fotos.length + ' foto(s) da parte' : ''}).` + (area.painel ? '' : ' Dica: abra os dados do contato antes, para o telefone e a foto de perfil saírem no print.');
+    titulo.textContent = `Certidões CIRI: print pronto (${telas.length} telas${dados.print.fotos.length ? ', ' + dados.print.fotos.length + ' foto(s) da parte' : ''}).` + (area.temPainel ? '' : ' Dica: abra os dados do contato antes, para o telefone e a foto de perfil saírem no print.');
     botao.textContent = 'Abrir a certidão e o PDF';
     botao.disabled = false;
     botaoPrint.remove();
