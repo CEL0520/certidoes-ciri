@@ -187,7 +187,7 @@
     : 'O telefone não aparece na tela: abra o painel de dados do contato e leia de novo, ou preencha o telefone.';
   if (ehWhats && RE_TEL.test(nome)) { telefones.unshift(nome.match(RE_TEL)[0]); nome = ''; avisoTelefone = ''; }
   const dados = {
-    tipo: 'ciri-conversa', versao: 1, botao: 11,
+    tipo: 'ciri-conversa', versao: 1, botao: 12,
     origem: location.host, titulo: document.title,
     largura: pagina ? window.innerWidth : caixa.clientWidth,
     linhas: lista, telefones, nome, avisoTelefone,
@@ -421,14 +421,29 @@
     const firefox = typeof window.mozInnerScreenX === 'number';
     const opcoes = firefox ? { video: { frameRate: 5 }, audio: false }
       : { video: { displaySurface: 'browser', frameRate: 5 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' };
-    const stream = await navigator.mediaDevices.getDisplayMedia(opcoes);
+    // Uma permissão por aba: o compartilhamento fica aberto para as próximas conversas desta aba
+    // e é encerrado sozinho depois de 10 minutos sem uso (ou quando a pessoa clica em "Parar" no navegador)
+    const guardada = window.__ciriCamera;
+    let stream, video;
+    if (guardada && guardada.stream.getVideoTracks().some((t) => t.readyState === 'live')) {
+      ({ stream, video } = guardada);
+      clearTimeout(guardada.timer);
+    } else {
+      stream = await navigator.mediaDevices.getDisplayMedia(opcoes);
+      video = document.createElement('video');
+      video.muted = true; video.srcObject = stream; await video.play();
+      await espera(500);
+    }
     const trilha = stream.getVideoTracks()[0];
-    const fechar = () => stream.getTracks().forEach((t) => t.stop());
+    const encerrar = () => { stream.getTracks().forEach((t) => t.stop()); if (window.__ciriCamera && window.__ciriCamera.stream === stream) window.__ciriCamera = null; };
     const sup = trilha.getSettings().displaySurface;
-    if (!firefox && sup && sup !== 'browser') { fechar(); throw new Error('Escolha a opção "Esta aba" (não a tela inteira nem uma janela).'); }
-    const video = document.createElement('video');
-    video.muted = true; video.srcObject = stream; await video.play();
-    await espera(500);
+    if (!firefox && sup && sup !== 'browser') { encerrar(); throw new Error('Escolha a opção "Esta aba" (não a tela inteira nem uma janela).'); }
+    window.__ciriCamera = { stream, video, timer: 0 };
+    const fechar = () => { // não encerra: guarda para a próxima conversa
+      if (!window.__ciriCamera) return;
+      clearTimeout(window.__ciriCamera.timer);
+      window.__ciriCamera.timer = setTimeout(encerrar, 10 * 60 * 1000);
+    };
     const medir = () => {
       const fw = video.videoWidth;
       if (!firefox || sup === 'browser') return { escala: fw / innerWidth, dx: 0, dy: 0 };
@@ -447,6 +462,32 @@
       fechar,
     };
   };
+  // Rolagem suave (desliza em vez de pular), no mesmo tempo da espera de antes; depois confere que parou
+  const rolarSuave = async (destino, ms = 300) => {
+    const ini = caixa.scrollTop;
+    const fimR = Math.max(0, Math.min(destino, caixa.scrollHeight - caixa.clientHeight));
+    const dist = fimR - ini;
+    if (Math.abs(dist) > 1) {
+      const t0 = performance.now();
+      await new Promise((ok) => {
+        const passo = (t) => {
+          const k = Math.min(1, (t - t0) / ms);
+          const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // acelera e freia devagar
+          caixa.scrollTop = ini + dist * e;
+          if (k < 1) requestAnimationFrame(passo); else ok();
+        };
+        requestAnimationFrame(passo);
+      });
+    }
+    // espera a tela ficar parada (2 quadros iguais) antes de fotografar
+    let ult = -1;
+    for (let i = 0; i < 10; i++) {
+      await new Promise((ok) => requestAnimationFrame(() => ok()));
+      if (Math.abs(caixa.scrollTop - ult) < 0.5) break;
+      ult = caixa.scrollTop;
+    }
+    await espera(60);
+  };
   botaoPrint.onclick = async () => {
     botaoPrint.disabled = true; botao.disabled = true;
     let camera;
@@ -462,15 +503,14 @@
     aviso.style.visibility = 'hidden';
     try {
       capturando = true; marca.style.display = 'none';
-      caixa.scrollTop = inicioY == null ? 0 : Math.max(0, inicioY); await espera(700);
+      await rolarSuave(inicioY == null ? 0 : Math.max(0, inicioY), 450); await espera(250);
       for (let i = 0; i < 60; i++) {
         coletarFotos();
         const f = await camera.foto();
         telas.push(await telaParaJpeg(f, area));
         if (caixa.scrollTop + caixa.clientHeight >= caixa.scrollHeight - 8) break;
         const antes = caixa.scrollTop;
-        caixa.scrollTop += Math.max(Math.round(caixa.clientHeight * 0.5), caixa.clientHeight - 70); // a última linha da tela anterior abre a seguinte
-        await espera(300);
+        await rolarSuave(antes + Math.max(Math.round(caixa.clientHeight * 0.5), caixa.clientHeight - 70)); // a última linha da tela anterior abre a seguinte
         // não andou (fim da conversa, com espaço sobrando embaixo): a próxima tela só repetiria a anterior
         if (caixa.scrollTop - antes < 40) break;
         avisarCaptura(`fotografando a conversa (${telas.length} telas)…`);

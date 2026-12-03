@@ -1,9 +1,9 @@
 {
-  "versao": "0.11.4",
+  "versao": "0.11.5",
   "data": "03/12/2026",
   "novidades": [
-    "PDF do print: não repete a última tela quando a conversa termina",
-    "leitura não fica presa no fim da conversa (ViperChat)",
+    "captura com rolagem suave (sem trancos), no mesmo tempo",
+    "uma permissão de captura vale para várias conversas da mesma aba",
     "arraste de novo o botão Ler conversa"
   ]
 }
