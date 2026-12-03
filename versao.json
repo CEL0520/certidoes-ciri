@@ -1,7 +1,8 @@
 {
-  "versao": "0.11.2",
+  "versao": "0.11.3",
   "data": "03/12/2026",
   "novidades": [
-    "ViperChat: \"Falha ao enviar\" = frustrada, número sem WhatsApp"
+    "Firefox: Abrir a certidão já baixa o arquivo .ciri; o gerador pede para arrastá-lo",
+    "arraste de novo o botão Ler conversa no Firefox"
   ]
 }

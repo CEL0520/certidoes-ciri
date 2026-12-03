@@ -1,7 +1,7 @@
-import * as N from './nucleo.js?v=0.11.2';
-import { analisarArquivo, ocrInstalado, desenharPrint, pdfjsLib } from './leitura.js?v=0.11.2';
-import { montarPdfPrint, arquivosParaFotos, pdfParaPaginas, LIMITE_PROJUDI } from './printpdf.js?v=0.11.2';
-import * as J from './juntar.js?v=0.11.2';
+import * as N from './nucleo.js?v=0.11.3';
+import { analisarArquivo, ocrInstalado, desenharPrint, pdfjsLib } from './leitura.js?v=0.11.3';
+import { montarPdfPrint, arquivosParaFotos, pdfParaPaginas, LIMITE_PROJUDI } from './printpdf.js?v=0.11.3';
+import * as J from './juntar.js?v=0.11.3';
 
 const $ = (id) => document.getElementById(id);
 const estado = window.__ciri = {
@@ -53,6 +53,7 @@ async function lerArquivoCiri(a) {
   if (estado.recebidos.has(d.id)) return;
   estado.recebidos.add(d.id);
   receberConversa(d);
+  const faixa = $('faixaCiri'); if (faixa) faixa.remove();
 }
 async function receber(arquivos) {
   const ciri = arquivos.filter((a) => /\.ciri$/i.test(a.name));
@@ -568,7 +569,7 @@ function receberConversa(d) {
     mostrarPrint();
     setTimeout(prepararPdf, 300);
   }
-  if (!/^(chrome|moz)-extension:/.test(location.protocol) && !(d.botao >= 9) && fonte.f && fonte.f.avisos) {
+  if (!/^(chrome|moz)-extension:/.test(location.protocol) && !(d.botao >= 10) && fonte.f && fonte.f.avisos) {
     fonte.f.avisos.unshift('O botão "Ler conversa" da sua barra de favoritos é de uma versão antiga (sem "Gerar PDF do print"). Apague-o e arraste de novo o botão dourado deste site para a barra.');
   }
   fonte.arquivo = `Conversa lida – ${d.origem}`;
@@ -598,6 +599,7 @@ window.addEventListener('message', (e) => {
   if (estado.recebidos.has(d.id)) return;
   estado.recebidos.add(d.id);
   receberConversa(d);
+  const faixa = $('faixaCiri'); if (faixa) faixa.remove();
 });
 
 // Botão para a barra de favoritos (só no site; a extensão não precisa)
@@ -605,7 +607,7 @@ window.addEventListener('message', (e) => {
   const el = $('botaoLeitor');
   if (!el || /^(chrome|moz)-extension:/.test(location.protocol)) { const s = $('secLeitor'); if (s) s.hidden = true; return; }
   try {
-    const cod = await (await fetch('leitor.min.js?v=0.11.2', { cache: 'no-store' })).text();
+    const cod = await (await fetch('leitor.min.js?v=0.11.3', { cache: 'no-store' })).text();
     const site = location.origin + location.pathname.replace(/index\.html$/, '');
     el.href = 'javascript:' + encodeURIComponent(cod.replace('__SITE__', site).trim());
   } catch { const s = $('secLeitor'); if (s) s.hidden = true; }
@@ -617,8 +619,25 @@ function el_click_guard() {
 }
 
 if (location.hash === '#leitor') progresso('Recebendo a conversa lida…');
+// Firefox: a conversa vem num arquivo .ciri baixado agora; aceita soltar em qualquer lugar da página
+if (location.hash === '#leitor-arquivo') {
+  const faixa = document.createElement('div');
+  faixa.id = 'faixaCiri';
+  faixa.className = 'faixa-ciri';
+  faixa.innerHTML = '<b>Arraste aqui o arquivo .ciri que acabou de ser baixado</b><br>No Firefox, abra o painel de downloads (a seta no alto, à direita) e arraste o arquivo para esta página.';
+  const zona = $('zona');
+  zona.parentNode.insertBefore(faixa, zona);
+  const temArquivos = (e) => [...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files');
+  document.addEventListener('dragover', (e) => { if (temArquivos(e)) { e.preventDefault(); faixa.classList.add('sobre'); } });
+  document.addEventListener('dragleave', () => faixa.classList.remove('sobre'));
+  document.addEventListener('drop', (e) => {
+    if (!temArquivos(e) || e.defaultPrevented) return;
+    e.preventDefault(); faixa.classList.remove('sobre');
+    receber([...e.dataTransfer.files]);
+  });
+}
 // Avisa a aba da conversa que o gerador está aberto (ajuda quando a aba do gerador já existia)
-if (location.hash === '#leitor' && window.opener) {
+if (/^#leitor/.test(location.hash) && window.opener) {
   let n = 0;
   const t = setInterval(() => { try { window.opener.postMessage({ tipo: 'ciri-pronto' }, '*'); } catch { /* fechada */ } if (++n > 40) clearInterval(t); }, 250);
 }
@@ -910,7 +929,7 @@ if (/^(chrome|moz)-extension:/.test(location.protocol) && location.hash === '#le
 // ---------- Aviso de nova versão ----------
 // O site lê versao.json direto do GitHub (sem cache). Se houver versão mais nova que a carregada,
 // mostra uma faixa no topo; "Atualizar agora" recarrega a página com os arquivos novos.
-export const VERSAO = '0.11.2';
+export const VERSAO = '0.11.3';
 const maisNova = (a, b) => {
   const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }

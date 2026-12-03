@@ -185,7 +185,7 @@
     : 'O telefone não aparece na tela: abra o painel de dados do contato e leia de novo, ou preencha o telefone.';
   if (ehWhats && RE_TEL.test(nome)) { telefones.unshift(nome.match(RE_TEL)[0]); nome = ''; avisoTelefone = ''; }
   const dados = {
-    tipo: 'ciri-conversa', versao: 1, botao: 9,
+    tipo: 'ciri-conversa', versao: 1, botao: 10,
     origem: location.host, titulo: document.title,
     largura: pagina ? window.innerWidth : caixa.clientWidth,
     linhas: lista, telefones, nome, avisoTelefone,
@@ -510,10 +510,14 @@
       catch (e) { titulo.textContent = 'Certidões CIRI: não foi possível abrir o gerador (' + (e.message || e) + ').'; botao.disabled = false; botao.textContent = 'Abrir a certidão'; }
       return;
     }
-    const janela = window.open(SITE + '#leitor', 'certidoes-ciri');
+    // Firefox: o envio direto entre abas costuma ser bloqueado; o arquivo .ciri já é baixado junto
+    const firefox = typeof window.mozInnerScreenX === 'number';
+    const janela = window.open(SITE + (firefox ? '#leitor-arquivo' : '#leitor'), 'certidoes-ciri');
     if (!janela) { titulo.textContent = 'Certidões CIRI: o navegador bloqueou a nova aba. Permita pop-ups para este site e clique de novo.'; return; }
     const rotulo = botao.textContent;
     botao.disabled = true; botao.textContent = 'Enviando…';
+    let arquivoBaixado = false;
+    if (firefox) { try { await salvarArquivo(); arquivoBaixado = true; } catch (e) { /* tenta o envio direto */ } }
     // 1) espera o gerador abrir (mensagem pequena); 2) envia tudo uma única vez; 3) espera a confirmação
     let pronto = false, entregue = false, alvo = janela;
     const ouvir = (e) => {
@@ -522,7 +526,7 @@
       if (e.data.tipo === 'ciri-recebido' && e.data.id === dados.id) entregue = true;
     };
     window.addEventListener('message', ouvir);
-    for (let i = 0; i < 150 && !pronto; i++) {
+    for (let i = 0; i < (firefox ? 40 : 150) && !pronto; i++) {
       try { janela.postMessage({ tipo: 'ciri-ola' }, ORIGEM); } catch (e) { /* aba ainda carregando */ }
       await espera(200);
     }
@@ -532,7 +536,9 @@
     }
     window.removeEventListener('message', ouvir);
     if (entregue) { fim(); return; }
-    titulo.textContent = 'Certidões CIRI: o gerador não recebeu. Clique em "Salvar arquivo" e arraste o arquivo baixado na área de prints do gerador — ou clique de novo em ' + rotulo + '.';
+    titulo.textContent = arquivoBaixado
+      ? 'Certidões CIRI: arquivo .ciri baixado. Na aba do gerador, arraste-o (direto do painel de downloads, a seta no alto à direita) para a área indicada.'
+      : 'Certidões CIRI: o gerador não recebeu. Clique em "Salvar arquivo" e arraste o arquivo baixado na área de prints do gerador — ou clique de novo em ' + rotulo + '.';
     botao.disabled = false; botao.textContent = rotulo;
     if (!aviso.querySelector('[data-ciri-salvar]')) {
       const salvar = document.createElement('button');

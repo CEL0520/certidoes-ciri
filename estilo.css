@@ -245,3 +245,6 @@ body.com-print main.lado-a-lado .coluna { height: 100%; overflow-y: auto; paddin
 .ferramenta > summary h2 { margin: 0; }
 .ferramenta[open] > summary h2 { margin-bottom: 10px; }
 .print-lista li .alerta, .alerta { color: #a12; }
+
+.faixa-ciri { margin: 0 0 12px; padding: 16px 18px; border: 2px dashed #b8860b; background: #fff6d8; border-radius: 10px; font-size: 15px; line-height: 1.5; color: #4a3b10; }
+.faixa-ciri.sobre { background: #ffeeb0; border-style: solid; }
