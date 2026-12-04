@@ -1,9 +1,7 @@
 {
-  "versao": "0.11.5",
-  "data": "03/12/2026",
+  "versao": "0.11.6",
+  "data": "04/12/2026",
   "novidades": [
-    "captura com rolagem suave (sem trancos), no mesmo tempo",
-    "uma permissão de captura vale para várias conversas da mesma aba",
-    "arraste de novo o botão Ler conversa"
+    "Juntar ou dividir: converter em imagem (JPG/PNG por página, em .zip, ou PDF só de imagens)"
   ]
 }

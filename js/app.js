@@ -1,7 +1,7 @@
-import * as N from './nucleo.js?v=0.11.5';
-import { analisarArquivo, ocrInstalado, desenharPrint, pdfjsLib } from './leitura.js?v=0.11.5';
-import { montarPdfPrint, arquivosParaFotos, pdfParaPaginas, LIMITE_PROJUDI } from './printpdf.js?v=0.11.5';
-import * as J from './juntar.js?v=0.11.5';
+import * as N from './nucleo.js?v=0.11.6';
+import { analisarArquivo, ocrInstalado, desenharPrint, pdfjsLib } from './leitura.js?v=0.11.6';
+import { montarPdfPrint, arquivosParaFotos, pdfParaPaginas, LIMITE_PROJUDI } from './printpdf.js?v=0.11.6';
+import * as J from './juntar.js?v=0.11.6';
 
 const $ = (id) => document.getElementById(id);
 const estado = window.__ciri = {
@@ -607,7 +607,7 @@ window.addEventListener('message', (e) => {
   const el = $('botaoLeitor');
   if (!el || /^(chrome|moz)-extension:/.test(location.protocol)) { const s = $('secLeitor'); if (s) s.hidden = true; return; }
   try {
-    const cod = await (await fetch('leitor.min.js?v=0.11.5', { cache: 'no-store' })).text();
+    const cod = await (await fetch('leitor.min.js?v=0.11.6', { cache: 'no-store' })).text();
     const site = location.origin + location.pathname.replace(/index\.html$/, '');
     el.href = 'javascript:' + encodeURIComponent(cod.replace('__SITE__', site).trim());
   } catch { const s = $('secLeitor'); if (s) s.hidden = true; }
@@ -817,7 +817,7 @@ const ferramenta = { itens: [], resultado: null };
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 function nomeBase() { return ($('juntarNome').value.trim() || 'documentos juntados').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, ' '); }
 function baixar(bytes, nome) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes], { type: 'application/pdf' }));
   const a = document.createElement('a'); a.href = url; a.download = nome;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 120000);
@@ -836,7 +836,7 @@ function mostrarFerramenta() {
     return li;
   }));
   const tem = ferramenta.itens.length > 0;
-  ['juntarBotao', 'dividirBotao', 'dividir2mb', 'juntarLimpar'].forEach((id) => { $(id).disabled = !tem; });
+  ['juntarBotao', 'dividirBotao', 'dividir2mb', 'juntarLimpar', 'imagemBotao'].forEach((id) => { $(id).disabled = !tem; });
   $('juntarVazio').hidden = tem;
 }
 async function receberParaJuntar(arquivos) {
@@ -849,6 +849,27 @@ async function receberParaJuntar(arquivos) {
   if (!$('juntarNome').value && ok[0]) $('juntarNome').value = ok[0].name.replace(/\.[^.]+$/, '');
   ferramenta.resultado = null;
   $('juntarEstado').textContent = ok.length < arquivos.length ? 'Alguns arquivos foram ignorados (só PDF e imagens).' : '';
+  $('imagemBotao').onclick = () => executar('imagemBotao', async () => {
+    const bytes = await documentoAtual();
+    const formato = $('imagemFormato').value;
+    const t = (x) => { $('juntarEstado').textContent = x; };
+    if (formato === 'pdf') {
+      const out = await J.pdfDeImagens(bytes, pdfjsLib, t);
+      const p = { nome: nomeBase() + ' (imagem).pdf', bytes: out };
+      listarResultados([p]); baixar(out, p.nome);
+      t(`PDF convertido em imagem (${kb(out.length)}): o texto não é mais selecionável nem editável.`);
+      return;
+    }
+    const imgs = await J.paginasParaImagens(bytes, pdfjsLib, formato, t);
+    const ext = formato === 'png' ? 'png' : 'jpg';
+    const arquivos = imgs.map((blob, i) => ({ nome: imgs.length > 1 ? `${nomeBase()} - página ${String(i + 1).padStart(String(imgs.length).length, '0')}.${ext}` : `${nomeBase()}.${ext}`, blob }));
+    if (arquivos.length === 1) { listarResultados([{ nome: arquivos[0].nome, bytes: arquivos[0].blob }]); baixar(arquivos[0].blob, arquivos[0].nome); t('Imagem pronta.'); return; }
+    const zip = await J.zipar(arquivos);
+    const nz = nomeBase() + ` (${arquivos.length} imagens).zip`;
+    listarResultados([{ nome: nz, bytes: zip }, ...arquivos.map((a) => ({ nome: a.nome, bytes: a.blob }))]);
+    baixar(zip, nz);
+    t(`${arquivos.length} imagens prontas: baixado um .zip com todas (ou clique em cada uma na lista).`);
+  });
   mostrarFerramenta();
 }
 // documento atual: os itens juntados, na ordem da lista
@@ -871,8 +892,10 @@ function listarResultados(partes) {
     a.href = '#'; a.textContent = p.nome;
     a.onclick = (e) => { e.preventDefault(); baixar(p.bytes, p.nome); };
     const sp = document.createElement('span');
-    sp.textContent = ` · ${kb(p.bytes.length)}${p.bytes.length > LIMITE_PROJUDI ? ' — passa de 2 MB' : ''}`;
-    if (p.bytes.length > LIMITE_PROJUDI) sp.className = 'alerta';
+    const tam = p.bytes.size != null ? p.bytes.size : p.bytes.length;
+    const ehPdfR = /\.pdf$/i.test(p.nome);
+    sp.textContent = ` · ${kb(tam)}${ehPdfR && tam > LIMITE_PROJUDI ? ' — passa de 2 MB' : ''}`;
+    if (ehPdfR && tam > LIMITE_PROJUDI) sp.className = 'alerta';
     li.append(a, sp);
     return li;
   }));
@@ -929,7 +952,7 @@ if (/^(chrome|moz)-extension:/.test(location.protocol) && location.hash === '#le
 // ---------- Aviso de nova versão ----------
 // O site lê versao.json direto do GitHub (sem cache). Se houver versão mais nova que a carregada,
 // mostra uma faixa no topo; "Atualizar agora" recarrega a página com os arquivos novos.
-export const VERSAO = '0.11.5';
+export const VERSAO = '0.11.6';
 const maisNova = (a, b) => {
   const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }

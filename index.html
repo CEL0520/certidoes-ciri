@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Certidões CIRI</title>
-<link rel="stylesheet" href="estilo.css?v=0.11.5">
+<link rel="stylesheet" href="estilo.css?v=0.11.6">
 <link rel="icon" href="icones/32.png">
 </head>
 <body>
@@ -173,7 +173,7 @@
   </section>
   <details class="painel ferramenta" id="secJuntar">
     <summary><h2><span class="num">+</span> Juntar ou dividir PDFs e prints</h2></summary>
-    <p class="dica">Junta prints já feitos — e-mail, WhatsApp, outro sistema, fotos — num único PDF, na ordem da lista. Também divide um PDF em partes (por páginas ou em partes de até 2 MB, o limite do Projudi). Nada sai deste computador.</p>
+    <p class="dica">Junta prints já feitos — e-mail, WhatsApp, outro sistema, fotos — num único PDF, na ordem da lista. Também divide um PDF em partes (por páginas ou em partes de até 2 MB, o limite do Projudi) e converte as páginas em imagem. Nada sai deste computador.</p>
     <label id="juntarZona" class="zona zona-mini" tabindex="0">
       <input type="file" id="juntarArquivos" accept=".pdf,application/pdf,image/*" multiple hidden>
       Arraste aqui os <b>PDFs ou imagens</b> (ou clique para escolher)
@@ -190,13 +190,17 @@
       <label class="mini-sel">Dividir por páginas <input id="dividirPaginas" placeholder="ex.: 1-2; 3-5; 6-fim" style="width:180px"></label>
       <button class="sec" id="dividirBotao">Dividir</button>
     </div>
+    <div class="print-acoes" style="margin-top:8px">
+      <label class="mini-sel">Converter em imagem <select id="imagemFormato"><option value="jpg">JPG (uma imagem por página)</option><option value="png">PNG (uma imagem por página)</option><option value="pdf">PDF só de imagens</option></select></label>
+      <button class="sec" id="imagemBotao">Converter</button>
+    </div>
     <p id="juntarEstado" class="print-resumo"></p>
     <ul id="juntarResultados" class="print-lista"></ul>
   </details>
   </div>
 </main>
 
-<footer class="rodape">Versão <span id="versaoAtual">0.11.5</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
-<script type="module" src="js/app.js?v=0.11.5"></script>
+<footer class="rodape">Versão <span id="versaoAtual">0.11.6</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
+<script type="module" src="js/app.js?v=0.11.6"></script>
 </body>
 </html>

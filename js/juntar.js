@@ -155,3 +155,76 @@ export async function juntarComAnexos(blobPrint, anexos) {
   for (const a of anexos.filter((x) => x.posicao !== 'inicio')) await add(a.bytes);
   return new Blob([await saida.save()], { type: 'application/pdf' });
 }
+
+// ---------- Converter em imagem ----------
+// Cada página vira uma imagem (JPG ou PNG), em boa resolução
+export async function paginasParaImagens(bytes, pdfjsLib, formato = 'jpg', aviso) {
+  const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  const tipo = formato === 'png' ? 'image/png' : 'image/jpeg';
+  const imagens = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    aviso && aviso(`Convertendo em imagem: página ${p} de ${doc.numPages}…`);
+    const pag = await doc.getPage(p);
+    const vp = pag.getViewport({ scale: 2 }); // ~144 dpi: nítido para ler e imprimir
+    const c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await pag.render({ canvasContext: g, viewport: vp }).promise;
+    imagens.push(await new Promise((ok) => c.toBlob(ok, tipo, 0.92)));
+  }
+  return imagens;
+}
+
+// PDF em que cada página é uma imagem (o texto deixa de ser selecionável/editável)
+export async function pdfDeImagens(bytes, pdfjsLib, aviso) {
+  const { PDFDocument } = await pdfLib();
+  const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  const saida = await PDFDocument.create();
+  for (let p = 1; p <= doc.numPages; p++) {
+    aviso && aviso(`Convertendo em imagem: página ${p} de ${doc.numPages}…`);
+    const pag = await doc.getPage(p);
+    const vp1 = pag.getViewport({ scale: 1 }), vp = pag.getViewport({ scale: 2 });
+    const c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await pag.render({ canvasContext: g, viewport: vp }).promise;
+    const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+    const img = await saida.embedJpg(new Uint8Array(await b.arrayBuffer()));
+    saida.addPage([vp1.width, vp1.height]).drawImage(img, { x: 0, y: 0, width: vp1.width, height: vp1.height });
+  }
+  return saida.save();
+}
+
+// ZIP simples (sem compressão), para baixar várias imagens de uma vez
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+export async function zipar(arquivos) { // [{ nome, blob }]
+  const enc = new TextEncoder();
+  const partes = [], central = [];
+  let pos = 0;
+  const agora = new Date();
+  const hora = (agora.getHours() << 11) | (agora.getMinutes() << 5) | (agora.getSeconds() >> 1);
+  const data = ((agora.getFullYear() - 1980) << 9) | ((agora.getMonth() + 1) << 5) | agora.getDate();
+  for (const a of arquivos) {
+    const dados = new Uint8Array(await a.blob.arrayBuffer());
+    const nome = enc.encode(a.nome);
+    const crc = crc32(dados);
+    const loc = new DataView(new ArrayBuffer(30));
+    loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true); loc.setUint16(8, 0, true);
+    loc.setUint16(10, hora, true); loc.setUint16(12, data, true); loc.setUint32(14, crc, true);
+    loc.setUint32(18, dados.length, true); loc.setUint32(22, dados.length, true); loc.setUint16(26, nome.length, true); loc.setUint16(28, 0, true);
+    partes.push(new Uint8Array(loc.buffer), nome, dados);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true); cen.setUint16(10, 0, true);
+    cen.setUint16(12, hora, true); cen.setUint16(14, data, true); cen.setUint32(16, crc, true);
+    cen.setUint32(20, dados.length, true); cen.setUint32(24, dados.length, true); cen.setUint16(28, nome.length, true);
+    cen.setUint32(42, pos, true);
+    central.push(new Uint8Array(cen.buffer), nome);
+    pos += 30 + nome.length + dados.length;
+  }
+  const tamCentral = central.reduce((n, b) => n + b.length, 0);
+  const fim = new DataView(new ArrayBuffer(22));
+  fim.setUint32(0, 0x06054b50, true); fim.setUint16(8, arquivos.length, true); fim.setUint16(10, arquivos.length, true);
+  fim.setUint32(12, tamCentral, true); fim.setUint32(16, pos, true);
+  return new Blob([...partes, ...central, new Uint8Array(fim.buffer)], { type: 'application/zip' });
+}
