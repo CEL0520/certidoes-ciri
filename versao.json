@@ -1,9 +1,8 @@
 {
-  "versao": "0.12.10",
+  "versao": "0.13.0",
   "data": "15/12/2026",
   "novidades": [
-    "IntraChat: linhas curtas das mensagens do servidor (ex.: \"Prezado(a),\") não são mais lidas como resposta da parte",
-    "IntraChat \"Nova conversa\" com \"Este número não tem WhatsApp\": certidão frustrada com número, nome e data/hora da leitura",
-    "O print pega só o painel principal (sem o menu lateral)"
+    "Telefone sempre com o código do país (+55 (61) 98611-1597; números de outro país, ex.: +58 412-1234567)",
+    "PDF do print com o cabeçalho do TJGO: brasão, PODER JUDICIÁRIO, Tribunal de Justiça do Estado de Goiás"
   ]
 }
