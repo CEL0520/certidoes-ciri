@@ -1,9 +1,9 @@
 {
-  "versao": "0.13.1",
+  "versao": "0.13.2",
   "data": "15/12/2026",
   "novidades": [
-    "Juntar/dividir: novo botão Comprimir (até 2 MB, 1,5 MB, 1 MB ou 500 KB) — reduz o PDF sem dividir",
-    "Telefone sempre com o código do país (+55 (61) 98611-1597; números de outro país, ex.: +58 412-1234567)",
-    "PDF do print com o cabeçalho do TJGO: brasão, PODER JUDICIÁRIO, Tribunal de Justiça do Estado de Goiás"
+    "Código de acesso: só aparece na certidão se foi enviado (nova caixa \"Código de acesso enviado\")",
+    "Intimação para audiência: data, hora e link da audiência entram na certidão (também na frustrada)",
+    "Juntar/dividir: novo botão Comprimir (até 2 MB, 1,5 MB, 1 MB ou 500 KB) — reduz o PDF sem dividir"
   ]
 }

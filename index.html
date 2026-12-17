@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Certidões CIRI</title>
-<link rel="stylesheet" href="estilo.css?v=0.13.1">
+<link rel="stylesheet" href="estilo.css?v=0.13.2">
 <link rel="icon" href="icones/32.png">
 </head>
 <body>
@@ -126,7 +126,7 @@
         <div class="contatos-cab">Contatos tentados <small>(só a primeira abordagem de cada um; a certidão segue a ordem das datas)</small></div>
         <div id="contatos"></div>
       </div>
-      <label data-frust class="check largo"><input type="checkbox" id="audFrust"> Mencionar a intimação para a audiência designada <small>(citação)</small></label>
+      <label data-frust class="check largo"><input type="checkbox" id="audFrust"> Mencionar a audiência designada <small>(citação ou intimação)</small></label>
 
       <label data-sit="INT_EXPRESSA INT_TACITA INT_SEM_MANIF">Tipo do ato
         <select id="tipoAto">
@@ -136,6 +136,7 @@
         </select>
       </label>
       <label data-sit="INT_EXPRESSA INT_TACITA INT_SEM_MANIF">Evento<input id="evento" inputmode="numeric"></label>
+      <label data-sit="INT_EXPRESSA INT_TACITA INT_SEM_MANIF CIT_EFETIVADA" class="check"><input type="checkbox" id="codigoAcesso"> Código de acesso enviado <small>(desmarcado: a certidão não o menciona)</small></label>
       <label data-sit="INT_EXPRESSA INT_TACITA INT_SEM_MANIF" class="largo">Outros arquivos enviados <small>(ex.: a contestação apresentada no evento 53; separe com ponto e vírgula)</small><input id="extras"></label>
       <label data-sit="INT_EXPRESSA INT_TACITA INT_SEM_MANIF">Identidade confirmada antes, em<input id="identidadeData" placeholder="dd/mm/aaaa (opcional)"></label>
       <label data-sit="INT_EXPRESSA INT_TACITA INT_SEM_MANIF">… às<input id="identidadeHora" placeholder="18h37"></label>
@@ -146,9 +147,9 @@
       <label data-sit="CIT_EFETIVADA">Identificação por
         <input type="hidden" id="falhaTipo"><select id="docTipo"><option value="documento">Foto do documento</option><option value="cpf">Completou o CPF</option><option value="cpf_doc">CPF e, depois, foto do documento</option><option value="doc_cpf">Foto do documento e, depois, CPF</option></select>
       </label>
-      <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA">Data da audiência<input id="audData" placeholder="(se houver)"></label>
-      <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA">Hora da audiência<input id="audHora"></label>
-      <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA" class="check"><input type="checkbox" id="audLink"> Recebeu o link de acesso</label>
+      <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA INT_EXPRESSA INT_TACITA INT_SEM_MANIF">Data da audiência<input id="audData" placeholder="(se houver)"></label>
+      <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA INT_EXPRESSA INT_TACITA INT_SEM_MANIF">Hora da audiência<input id="audHora"></label>
+      <label data-sit="CIT_EXPEDIDA_AUD CIT_EFETIVADA INT_EXPRESSA INT_TACITA INT_SEM_MANIF" class="check"><input type="checkbox" id="audLink"> Recebeu o link de acesso</label>
 
       <label hidden>Encerramento em<input id="encData" placeholder="dd/mm/aaaa"></label>
       <label hidden>… às<input id="encHora" placeholder="16h56"></label>
@@ -211,7 +212,7 @@
   </div>
 </main>
 
-<footer class="rodape">Versão <span id="versaoAtual">0.13.1</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
-<script type="module" src="js/app.min.js?v=0.13.1"></script>
+<footer class="rodape">Versão <span id="versaoAtual">0.13.2</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
+<script type="module" src="js/app.min.js?v=0.13.2"></script>
 </body>
 </html>
