@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Certidões CIRI</title>
-<link rel="stylesheet" href="estilo.css?v=0.13.0">
+<link rel="stylesheet" href="estilo.css?v=0.13.1">
 <link rel="icon" href="icones/32.png">
 </head>
 <body>
@@ -173,7 +173,7 @@
 
   <details class="painel ferramenta" id="secJuntar">
     <summary><h2><span class="num">+</span> Juntar ou dividir PDFs e prints</h2></summary>
-    <p class="dica">Junta prints já feitos — e-mail, WhatsApp, outro sistema, fotos — num único PDF, na ordem da lista. Também divide um PDF em partes (por páginas ou em partes de até 2 MB, o limite do Projudi) e converte as páginas em imagem. Nada sai deste computador.</p>
+    <p class="dica">Junta prints já feitos — e-mail, WhatsApp, outro sistema, fotos — num único PDF, na ordem da lista. Também <b>comprime</b> um PDF grande (ex.: de 5–6 MB para até 2 MB, o limite do Projudi), divide em partes (por páginas ou de até 2 MB) e converte as páginas em imagem. Nada sai deste computador.</p>
     <label id="juntarZona" class="zona zona-mini" tabindex="0">
       <input type="file" id="juntarArquivos" accept=".pdf,application/pdf,image/*" multiple hidden>
       Arraste aqui os <b>PDFs ou imagens</b> (ou clique para escolher)
@@ -185,6 +185,10 @@
       <button id="juntarBotao">Juntar em um PDF</button>
       <button class="sec" id="dividir2mb">Dividir em partes de até 2 MB</button>
       <button class="sec" id="juntarLimpar">Limpar</button>
+    </div>
+    <div class="print-acoes" style="margin-top:8px">
+      <label class="mini-sel">Comprimir para até <select id="comprimirLimite"><option value="2">2 MB (limite do Projudi)</option><option value="1.5">1,5 MB</option><option value="1">1 MB</option><option value="0.5">500 KB</option></select></label>
+      <button class="sec" id="comprimirBotao">Comprimir</button>
     </div>
     <div class="print-acoes" style="margin-top:8px">
       <label class="mini-sel">Dividir por páginas <input id="dividirPaginas" placeholder="ex.: 1-2; 3-5; 6-fim" style="width:180px"></label>
@@ -207,7 +211,7 @@
   </div>
 </main>
 
-<footer class="rodape">Versão <span id="versaoAtual">0.13.0</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
-<script type="module" src="js/app.min.js?v=0.13.0"></script>
+<footer class="rodape">Versão <span id="versaoAtual">0.13.1</span> · os prints são lidos neste computador e não são guardados nem enviados.</footer>
+<script type="module" src="js/app.min.js?v=0.13.1"></script>
 </body>
 </html>
