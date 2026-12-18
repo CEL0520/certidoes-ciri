@@ -1,9 +1,10 @@
 {
-  "versao": "0.13.2",
+  "versao": "0.13.3",
   "data": "15/12/2026",
   "novidades": [
+    "E-mail: resposta de quem diz não ser a parte vira frustrada (terceiro); endereço do destinatário lido também sem < >",
+    "A saudação \"comunicação judicial (citação ou intimação)\" não indica mais citação",
     "Código de acesso: só aparece na certidão se foi enviado (nova caixa \"Código de acesso enviado\")",
-    "Intimação para audiência: data, hora e link da audiência entram na certidão (também na frustrada)",
-    "Juntar/dividir: novo botão Comprimir (até 2 MB, 1,5 MB, 1 MB ou 500 KB) — reduz o PDF sem dividir"
+    "Intimação para audiência: data, hora e link da audiência entram na certidão (também na frustrada)"
   ]
 }
