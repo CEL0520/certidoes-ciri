@@ -1,9 +1,9 @@
 {
-  "versao": "0.13.4",
+  "versao": "0.13.5",
   "data": "15/12/2026",
   "novidades": [
-    "Print: o cabeçalho da conversa (nome da parte, Mídia, #número, Resolver, Adicionar à lista) não é mais lido como resposta da parte",
-    "E-mail: resposta de quem diz não ser a parte vira frustrada (terceiro); endereço do destinatário lido também sem < >",
-    "A saudação \"comunicação judicial (citação ou intimação)\" não indica mais citação"
+    "Print do WhatsApp: dias da semana (\"quinta-feira\", \"sexta-feira\") viram a data certa",
+    "Horas miúdas ao lado do ✓✓ relidas uma a uma; resposta curta com a hora na mesma linha (\"Não 11:57\") reconhecida",
+    "Print: o cabeçalho da conversa (nome da parte, Mídia, #número, Resolver, Adicionar à lista) não é mais lido como resposta da parte"
   ]
 }
